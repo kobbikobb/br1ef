@@ -144,6 +144,10 @@ $ cargo clippy -- -D warnings
 ✓ clean
 ```
 
+### ✅ Milestone: Extract shared Ollama HTTP helper
+
+Extracted private `call_ollama` in [`br1ef-core/src/agent/ollama.rs`](br1ef-core/src/agent/ollama.rs) to unify the duplicated transport+read error handling in `list_ollama_models` and `summarize_items`. No behavior change; existing tests still pass.
+
 ## Out of scope for v0.1
 
 - OAuth (app passwords / regular IMAP password is fine)

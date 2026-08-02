@@ -14,13 +14,20 @@ struct ModelEntry {
     name: String,
 }
 
-pub fn list_ollama_models(base_url: &str) -> Result<Vec<String>> {
-    let base = base_url.trim_end_matches('/');
-    let resp_body = ureq::get(&format!("{base}/api/tags"))
-        .call()
+fn call_ollama(send: impl FnOnce() -> Result<ureq::Response, Box<ureq::Error>>) -> Result<String> {
+    send()
         .context("failed to call Ollama API")?
         .into_string()
-        .context("failed to read Ollama response")?;
+        .context("failed to read Ollama response")
+}
+
+pub fn list_ollama_models(base_url: &str) -> Result<Vec<String>> {
+    let base = base_url.trim_end_matches('/');
+    let resp_body = call_ollama(|| {
+        ureq::get(&format!("{base}/api/tags"))
+            .call()
+            .map_err(Box::new)
+    })?;
     parse_list_response(&resp_body)
 }
 
@@ -62,11 +69,13 @@ impl Agent for OllamaAgent {
                 "stream": false,
             });
 
-            let resp: GenerateResponse = ureq::post(&format!("{}/api/generate", self.base_url))
-                .send_json(&body)
-                .context("failed to call Ollama API")?
-                .into_json()
-                .context("failed to parse Ollama response")?;
+            let resp_body = call_ollama(|| {
+                ureq::post(&format!("{}/api/generate", self.base_url))
+                    .send_json(&body)
+                    .map_err(Box::new)
+            })?;
+            let resp: GenerateResponse =
+                serde_json::from_str(&resp_body).context("failed to parse Ollama response")?;
 
             Ok::<_, anyhow::Error>(resp.response.trim().to_string())
         })
