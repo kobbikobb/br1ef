@@ -14,9 +14,7 @@ struct ModelEntry {
     name: String,
 }
 
-fn call_ollama(
-    send: impl FnOnce() -> Result<ureq::Response, Box<ureq::Error>>,
-) -> Result<String> {
+fn call_ollama(send: impl FnOnce() -> Result<ureq::Response, Box<ureq::Error>>) -> Result<String> {
     send()
         .context("failed to call Ollama API")?
         .into_string()
@@ -76,8 +74,8 @@ impl Agent for OllamaAgent {
                     .send_json(&body)
                     .map_err(Box::new)
             })?;
-            let resp: GenerateResponse = serde_json::from_str(&resp_body)
-                .context("failed to parse Ollama response")?;
+            let resp: GenerateResponse =
+                serde_json::from_str(&resp_body).context("failed to parse Ollama response")?;
 
             Ok::<_, anyhow::Error>(resp.response.trim().to_string())
         })

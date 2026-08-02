@@ -153,17 +153,22 @@ fn call_ollama_preserves_body_verbatim() {
 
 #[test]
 fn call_ollama_transport_error_adds_context() {
-    let err_resp = ureq::Response::new(500, "Internal Server Error", "boom").expect("fake response");
+    let err_resp =
+        ureq::Response::new(500, "Internal Server Error", "boom").expect("fake response");
     let send = || Err(Box::new(ureq::Error::Status(500, err_resp)));
 
     let err = call_ollama(send).unwrap_err();
 
-    assert_eq!(err.chain().next().unwrap().to_string(), "failed to call Ollama API");
+    assert_eq!(
+        err.chain().next().unwrap().to_string(),
+        "failed to call Ollama API"
+    );
 }
 
 #[test]
 fn call_ollama_transport_error_root_cause_is_ureq() {
-    let err_resp = ureq::Response::new(500, "Internal Server Error", "boom").expect("fake response");
+    let err_resp =
+        ureq::Response::new(500, "Internal Server Error", "boom").expect("fake response");
     let send = || Err(Box::new(ureq::Error::Status(500, err_resp)));
 
     let err = call_ollama(send).unwrap_err();
