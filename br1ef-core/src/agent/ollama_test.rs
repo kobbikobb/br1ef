@@ -1,7 +1,7 @@
 use crate::Item;
 use crate::Source;
 
-use super::{build_prompts, parse_list_response, truncate};
+use super::{build_prompts, call_ollama, parse_list_response, truncate};
 
 fn make_item(id: &str, from: &str, title: &str, body: &str) -> Item {
     Item {
@@ -162,4 +162,45 @@ fn parse_list_response_invalid_json() {
 fn parse_list_response_missing_models_field() {
     let result = parse_list_response(r#"{"other":true}"#);
     assert!(result.is_err());
+}
+
+#[test]
+fn call_ollama_connection_refused_reports_actionable_message() {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    drop(listener);
+    let url = format!("http://127.0.0.1:{port}/api/tags");
+
+    let err = call_ollama(|| ureq::get(&url).call().map_err(Box::new)).unwrap_err();
+
+    assert!(err.to_string().contains("Ollama is not running"));
+    assert!(err.to_string().contains("`ollama serve`"));
+    assert!(err.to_string().contains(&url));
+    assert!(
+        !err.to_string()
+            .contains("Connection refused (os error 111)")
+    );
+    assert!(
+        err.chain()
+            .skip(1)
+            .any(|c| c.to_string().contains("Connection refused (os error 111)"))
+    );
+}
+
+#[test]
+fn call_ollama_status_error_keeps_generic_context() {
+    let resp = ureq::Response::new(500, "Internal Server Error", "").unwrap();
+
+    let err = call_ollama(|| Err(Box::new(ureq::Error::Status(500, resp)))).unwrap_err();
+
+    assert_eq!(err.to_string(), "failed to call Ollama API");
+}
+
+#[test]
+fn call_ollama_success_returns_body() {
+    let resp = ureq::Response::new(200, "OK", r#"{"models":[]}"#).unwrap();
+
+    let body = call_ollama(|| Ok(resp)).unwrap();
+
+    assert_eq!(body, r#"{"models":[]}"#);
 }

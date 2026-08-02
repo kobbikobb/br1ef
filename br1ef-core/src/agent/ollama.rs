@@ -15,10 +15,26 @@ struct ModelEntry {
 }
 
 fn call_ollama(send: impl FnOnce() -> Result<ureq::Response, Box<ureq::Error>>) -> Result<String> {
-    send()
-        .context("failed to call Ollama API")?
-        .into_string()
-        .context("failed to read Ollama response")
+    match send() {
+        Ok(resp) => resp.into_string().context("failed to read Ollama response"),
+        Err(err) => {
+            let context = ollama_error_context(&err);
+            Err(anyhow::Error::new(err).context(context))
+        }
+    }
+}
+
+fn ollama_error_context(err: &ureq::Error) -> String {
+    match err {
+        ureq::Error::Transport(t) if t.kind() == ureq::ErrorKind::ConnectionFailed => {
+            let url = t.url().map(|u| format!(" at {u}")).unwrap_or_default();
+            format!(
+                "Ollama is not running (connection refused{url}).\n\
+                 Start it with `ollama serve` (or open the Ollama app), then retry."
+            )
+        }
+        _ => "failed to call Ollama API".to_string(),
+    }
 }
 
 pub fn list_ollama_models(base_url: &str) -> Result<Vec<String>> {
