@@ -148,6 +148,30 @@ $ cargo clippy -- -D warnings
 
 Extracted private `call_ollama` in [`br1ef-core/src/agent/ollama.rs`](br1ef-core/src/agent/ollama.rs) to unify the duplicated transport+read error handling in `list_ollama_models` and `summarize_items`. No behavior change; existing tests still pass.
 
+### ✅ Milestone: Actionable Ollama connection error
+
+**Goal:** when Ollama isn't running, `br1ef digest` tells the user how to fix it instead of dumping a raw "Connection refused (os error 111)".
+
+`call_ollama` now classifies `ureq::Error::Transport` with `ErrorKind::ConnectionFailed` and returns:
+
+```
+Ollama is not running (connection refused at http://localhost:11434/api/generate).
+Start it with `ollama serve` (or open the Ollama app), then retry.
+```
+
+All other errors keep `failed to call Ollama API`, and the original ureq error stays in the `Caused by` chain for debugging.
+
+- [`br1ef-core/src/agent/ollama.rs`](br1ef-core/src/agent/ollama.rs) — `ollama_error_context` classifier in `call_ollama`
+- [`br1ef-core/src/agent/ollama_test.rs`](br1ef-core/src/agent/ollama_test.rs) — 3 tests: real refused-socket hint, status-error fallback, success body
+
+```
+$ cargo test
+✓ 186 tests pass
+
+$ cargo clippy -- -D warnings
+✓ clean
+```
+
 ## Out of scope for v0.1
 
 - OAuth (app passwords / regular IMAP password is fine)
