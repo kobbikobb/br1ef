@@ -146,18 +146,7 @@ $ cargo clippy -- -D warnings
 
 ### ✅ Milestone: Extract shared Ollama HTTP helper
 
-**DoD:** both Ollama call sites share one transport+read helper; no behavior change; helper unit-tested.
-
-- [`br1ef-core/src/agent/ollama.rs`](br1ef-core/src/agent/ollama.rs) — private `call_ollama` helper unifies the duplicated `.context("failed to call Ollama API")` + `into_string` + read-error handling in `list_ollama_models` (GET /api/tags) and `summarize_items` (POST /api/generate). POST now parses via `serde_json::from_str` instead of `into_json`; `ureq::Error` is boxed at the call sites to satisfy `clippy::result_large_err`.
-- [`br1ef-core/src/agent/ollama_test.rs`](br1ef-core/src/agent/ollama_test.rs) — 5 tests for `call_ollama` using `ureq::Response::new` fakes: body passthrough, empty body, verbatim body (whitespace/unicode), transport error context, root cause preserved.
-
-```
-$ cargo test
-✓ all tests pass
-
-$ cargo clippy -- -D warnings
-✓ clean
-```
+Extracted private `call_ollama` in [`br1ef-core/src/agent/ollama.rs`](br1ef-core/src/agent/ollama.rs) to unify the duplicated transport+read error handling in `list_ollama_models` and `summarize_items`. No behavior change; existing tests still pass.
 
 ## Out of scope for v0.1
 
