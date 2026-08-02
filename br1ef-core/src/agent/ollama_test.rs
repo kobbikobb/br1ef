@@ -1,7 +1,7 @@
 use crate::Item;
 use crate::Source;
 
-use super::{build_prompts, parse_list_response, truncate};
+use super::{build_prompts, call_ollama, parse_list_response, truncate};
 
 fn make_item(id: &str, from: &str, title: &str, body: &str) -> Item {
     Item {
@@ -122,6 +122,54 @@ fn truncate_unicode_two_chars() {
     let s = "a🎉bcdef";
     let t = truncate(s, 6);
     assert_eq!(t, "a🎉b");
+}
+
+#[test]
+fn call_ollama_returns_body() {
+    let send = || ureq::Response::new(200, "OK", r#"{"models":[]}"#).map_err(Box::new);
+
+    let body = call_ollama(send);
+
+    assert_eq!(body.unwrap(), r#"{"models":[]}"#);
+}
+
+#[test]
+fn call_ollama_empty_body_returns_empty() {
+    let send = || ureq::Response::new(200, "OK", "").map_err(Box::new);
+
+    let body = call_ollama(send);
+
+    assert_eq!(body.unwrap(), "");
+}
+
+#[test]
+fn call_ollama_preserves_body_verbatim() {
+    let send = || ureq::Response::new(200, "OK", "  line1\n  🎉 body  \n").map_err(Box::new);
+
+    let body = call_ollama(send);
+
+    assert_eq!(body.unwrap(), "  line1\n  🎉 body  \n");
+}
+
+#[test]
+fn call_ollama_transport_error_adds_context() {
+    let err_resp = ureq::Response::new(500, "Internal Server Error", "boom").expect("fake response");
+    let send = || Err(Box::new(ureq::Error::Status(500, err_resp)));
+
+    let err = call_ollama(send).unwrap_err();
+
+    assert_eq!(err.chain().next().unwrap().to_string(), "failed to call Ollama API");
+}
+
+#[test]
+fn call_ollama_transport_error_root_cause_is_ureq() {
+    let err_resp = ureq::Response::new(500, "Internal Server Error", "boom").expect("fake response");
+    let send = || Err(Box::new(ureq::Error::Status(500, err_resp)));
+
+    let err = call_ollama(send).unwrap_err();
+
+    assert_eq!(err.chain().count(), 2);
+    assert!(err.root_cause().is::<Box<ureq::Error>>());
 }
 
 #[test]
