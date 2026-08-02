@@ -20,6 +20,8 @@ Every change goes through: **Plan → Challenge → Implement → Validate**
 │     • Does the DoD actually prove completion?     │
 │     • Use a `general` sub-agent to suggest        │
 │       what unit tests to add for this change.     │
+│       Tests must go through the public interface —│
+│       call public methods, not private helpers.   │
 │       Include edge cases, error paths, and        │
 │       interface contracts.                        │
 ├──────────────────────────────────────────────────┤
@@ -52,7 +54,7 @@ If you can't describe how to validate a step, the plan isn't complete.
 - **Every change ends with a PR** — after commits, run `gh pr create`, get it reviewed, then `gh pr merge`. The agent never merges its own PRs unless explicitly told to.
 - **One concept per commit** — keep changes small and reviewable.
 - **Update PLAN.md as you go** — check off items, note blockers.
-- **Unit tests are mandatory on all changes** — every new function, behavior change, or bug fix must include tests. Use the Challenge phase's sub-agent to identify what to test before writing any implementation code. No exceptions.
+- **Unit tests are mandatory on all changes** — every public behavior change or bug fix must include tests. Test through the public interface: call the public method or function, never private helpers directly. Direct tests of private functions are a smell; if a private helper's logic is only reachable via I/O with no public seam, don't force a unit test on it — the pure logic it needs should live in a testable pure function. Use the Challenge phase's sub-agent to identify what to test before writing any implementation code. No exceptions.
 - **Tests must follow Arrange-Act-Assert (AAA) pattern** — structure each test in three clear sections separated by blank lines: arrange inputs, act on the unit under test, assert outcomes. Avoid interleaving setup with assertions.
 - **Unit tests live in a separate file** — for `foo.rs`, create `foo_test.rs` and wire it with `#[cfg(test)] #[path = "foo_test.rs"] mod tests;` in `foo.rs`. Integration tests go in `tests/` at the crate root. Follow Rust conventions for test organization.
 - **Never commit PII** — no real email addresses, passwords, tokens, API keys, or personal data in source code. Use `.env` for secrets, `.env.example` for templates.
